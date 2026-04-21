@@ -78,6 +78,48 @@ Godot MCP enables AI agents to launch the Godot editor, run projects, capture de
   - Get UID for specific files
   - Update UID references by resaving resources
 
+## Scene Composition Examples
+
+The `add_node` tool accepts a `properties` object. Values are passed through to `node.set(property, value)` on the newly-instantiated node. A few non-obvious forms are supported:
+
+**Loading resources** — any string beginning with `res://` is passed through `load()` and attached as a `Resource`. This works for textures, packed scenes, and **scripts**:
+
+```json
+{
+  "nodeType": "Node2D",
+  "nodeName": "Player",
+  "properties": {
+    "script": "res://scripts/player.gd"
+  }
+}
+```
+
+**Variant literals** — any other string is first tried against `str_to_var()` (Godot's built-in parser for Variant literals like `Color(...)`, `Vector2(...)`, `Rect2(...)`, etc.). If parsing succeeds and the target property is non-String, the parsed Variant is used. If parsing fails, the raw string is assigned (so text-valued properties like `Label.text` still work):
+
+```json
+{
+  "nodeType": "ColorRect",
+  "nodeName": "Ground",
+  "properties": {
+    "color": "Color(0.18, 0.2, 0.23, 1)",
+    "offset_left": -1000,
+    "offset_top": -500,
+    "offset_right": 2000,
+    "offset_bottom": 1200
+  }
+}
+```
+
+**Creating a scene with a semantic root name** — `create_scene` accepts an optional `rootNodeName` parameter. If omitted, the root node is named `"root"` for backward compatibility; callers building named scenes should set this explicitly:
+
+```json
+{
+  "scenePath": "scenes/player.tscn",
+  "rootNodeType": "CharacterBody2D",
+  "rootNodeName": "Player"
+}
+```
+
 ## Requirements
 
 - [Godot Engine](https://godotengine.org/download) installed on your system

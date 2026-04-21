@@ -242,7 +242,14 @@ func create_scene(params):
         printerr("Check if the class is registered in ClassDB or available as a script")
         quit(1)
     
-    scene_root.name = "root"
+    # Root node name defaults to "root" for backward compatibility.
+    # Callers should prefer setting root_node_name to a semantic identifier
+    # (typically the scene file's basename) so downstream add_node / load_sprite
+    # calls reference the root by a meaningful name.
+    if params.has("root_node_name") and str(params.root_node_name) != "":
+        scene_root.name = params.root_node_name
+    else:
+        scene_root.name = "root"
     if debug_mode:
         print("Root node created with name: " + scene_root.name)
     
@@ -518,10 +525,24 @@ func add_node(params):
             if debug_mode:
                 print("Setting property: " + property + " = " + str(properties[property]))
             var value = properties[property]
-            if typeof(value) == TYPE_STRING and value.begins_with("res://"):
-                value = load(value)
-                if debug_mode:
-                    print("Loaded resource for property: " + property + " -> " + str(value))
+            if typeof(value) == TYPE_STRING:
+                if value.begins_with("res://"):
+                    # res:// string -> load as Resource (Texture2D, Script, PackedScene, ...).
+                    value = load(value)
+                    if debug_mode:
+                        print("Loaded resource for property: " + property + " -> " + str(value))
+                elif typeof(new_node.get(property)) != TYPE_STRING:
+                    # The target property expects a non-String Variant (Color,
+                    # Vector2, Rect2, Transform2D, etc.). Try parsing the
+                    # string as a Godot Variant literal via str_to_var (accepts
+                    # "Color(1,0,0,1)", "Vector2(10, 20)", "Rect2(0, 0, 100, 50)", ...).
+                    # If parsing fails, str_to_var returns null and we keep the
+                    # raw string so dynamic String-valued properties still work.
+                    var parsed_value = str_to_var(value)
+                    if parsed_value != null:
+                        value = parsed_value
+                        if debug_mode:
+                            print("Parsed Variant literal for property: " + property + " -> " + str(value))
             new_node.set(property, value)
     
     parent.add_child(new_node)

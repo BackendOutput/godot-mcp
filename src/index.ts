@@ -77,6 +77,7 @@ class GodotServer {
     'project_path': 'projectPath',
     'scene_path': 'scenePath',
     'root_node_type': 'rootNodeType',
+    'root_node_name': 'rootNodeName',
     'parent_node_path': 'parentNodePath',
     'node_type': 'nodeType',
     'node_name': 'nodeName',
@@ -775,6 +776,10 @@ class GodotServer {
               rootNodeType: {
                 type: 'string',
                 description: 'Type of the root node (e.g., Node2D, Node3D)',
+              },
+              rootNodeName: {
+                type: 'string',
+                description: 'Optional name for the root node. Defaults to "root" for backward compatibility. Scene basename is often a better choice (e.g., "Player" for player.tscn).',
               },
             },
             required: ['projectPath', 'scenePath'],
@@ -1519,10 +1524,13 @@ class GodotServer {
       }
 
       // Prepare parameters for the operation (already in camelCase)
-      const params = {
+      const params: Record<string, any> = {
         scenePath: args.scenePath,
         rootNodeType,
       };
+      if (args.rootNodeName) {
+        params.rootNodeName = args.rootNodeName;
+      }
 
       // Execute the operation
       const { stdout, stderr } = await this.executeOperation('create_scene', params, args.projectPath);
@@ -1712,8 +1720,13 @@ class GodotServer {
         );
       }
 
-      // Check if the texture file exists
-      const texturePath = join(args.projectPath, args.texturePath);
+      // Callers often pass a res:// path (e.g. "res://icon.svg") since that's
+      // the canonical Godot form; strip the prefix for the local FS existence
+      // check. The GDScript side re-normalizes and accepts both forms.
+      const fsRelativeTexturePath = args.texturePath.startsWith('res://')
+        ? args.texturePath.slice(6)
+        : args.texturePath;
+      const texturePath = join(args.projectPath, fsRelativeTexturePath);
       if (!existsSync(texturePath)) {
         return this.createErrorResponse(
           `Texture file does not exist: ${args.texturePath}`,
